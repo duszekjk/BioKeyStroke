@@ -55,11 +55,11 @@ final class TypingCoordinator: ObservableObject {
                 do {
                     try await profiles.performTyping(id: id, target: target)
                 } catch {
-                    profiles.errorMessage = "Typing stopped or authentication failed. Check the target before retrying."
+                    profiles.errorMessage = "Typing stopped: \(error.localizedDescription)"
                 }
             }
         } catch {
-            profiles.errorMessage = "Cannot verify the target. Check Accessibility permission and focus."
+            profiles.errorMessage = error.localizedDescription
         }
     }
 }
