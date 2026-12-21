@@ -10,6 +10,7 @@ struct PasswordProfile: Codable, Identifiable, Equatable {
 final class Profiles: ObservableObject {
     @Published private(set) var entries: [PasswordProfile] = []
     @Published private(set) var activeID: UUID?
+    @Published private(set) var preferences = TypingPreferences()
     @Published private(set) var busy = false
     @Published var errorMessage: String?
     private let defaults = UserDefaults.standard
@@ -19,6 +20,10 @@ final class Profiles: ObservableObject {
         var activeID: UUID?
     }
     init() {
+        if let data = defaults.data(forKey: "typingPreferences.v1"),
+           let value = try? JSONDecoder().decode(TypingPreferences.self, from: data), value.valid {
+            preferences = value
+        }
         if let data = defaults.data(forKey: metadataKey),
            let metadata = try? JSONDecoder().decode(Metadata.self, from: data) {
             entries = metadata.entries
@@ -40,7 +45,17 @@ final class Profiles: ObservableObject {
         guard !busy, activeID == id else { throw VaultError.unavailable }
         busy = true
         defer { busy = false }
-        try await PasswordTyping.type(id, into: target)
+        try await PasswordTyping.type(id, into: target, physical: preferences.backend == .physical, intervalMilliseconds: preferences.intervalMilliseconds)
+    }
+    func updatePreferences(_ value: TypingPreferences) async {
+        await operation {
+            guard value.valid else { throw VaultError.invalidData }
+            let context = try await Vault.authenticate("Change typing settings")
+            defer { context.invalidate() }
+            let data = try JSONEncoder().encode(value)
+            defaults.set(data, forKey: "typingPreferences.v1")
+            preferences = value
+        }
     }
     func select(_ id: UUID) async {
         await operation {
