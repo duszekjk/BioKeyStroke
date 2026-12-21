@@ -2,10 +2,21 @@ import Foundation
 import Security
 import LocalAuthentication
 
-enum VaultError: Error {
+enum VaultError: LocalizedError {
     case status(OSStatus)
     case invalidData
     case unavailable
+    var errorDescription: String? {
+        switch self {
+        case .status(let status):
+            if status == errSecMissingEntitlement {
+                return "Keychain error -34018: missing signing entitlement or provisioning profile."
+            }
+            return "Keychain error \(status): \(SecCopyErrorMessageString(status, nil) as String? ?? "Unknown error")"
+        case .invalidData: return "Invalid or empty profile data."
+        case .unavailable: return "Touch ID is unavailable or authentication did not succeed."
+        }
+    }
 }
 @MainActor
 enum Vault {
@@ -23,7 +34,7 @@ enum Vault {
         context.touchIDAuthenticationAllowableReuseDuration = 0
         var error: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error),
-              context.biometryType == .touchID else { throw VaultError.unavailable }
+              context.biometryType == .touchID else { if let error { throw error }; throw VaultError.unavailable }
         guard try await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) else { throw VaultError.unavailable }
         return context
     }
