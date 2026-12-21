@@ -1,4 +1,6 @@
 import AppKit
+import Carbon
+import Combine
 import ApplicationServices
 import SwiftUI
 
@@ -6,22 +8,36 @@ import SwiftUI
 final class TypingCoordinator: ObservableObject {
     @Published private(set) var running = false
     @Published private(set) var registered = false
+    private var observation: AnyCancellable?
     private var hotKey: HotKey?
     private var task: Task<Void, Never>?
 
     func start(profiles: Profiles) {
-        guard hotKey == nil else { return }
+        guard observation == nil else { return }
+        observation = profiles.$preferences.map(\.functionKey).removeDuplicates().sink { [weak self, weak profiles] number in
+            guard let self, let profiles else { return }
+            self.register(number: number, profiles: profiles)
+        }
+    }
+
+    private func register(number: Int, profiles: Profiles) {
+        hotKey?.unregister()
+        hotKey = nil
+        let codes = [kVK_F1,kVK_F2,kVK_F3,kVK_F4,kVK_F5,kVK_F6,kVK_F7,kVK_F8,kVK_F9,kVK_F10,kVK_F11,kVK_F12]
+        guard (1...12).contains(number) else { registered = false; return }
         let key = HotKey { [weak self, weak profiles] in
             guard let self, let profiles else { return }
             self.trigger(profiles: profiles)
         }
-        let status = key.register()
+        let status = key.register(keyCode: UInt32(codes[number - 1]))
         registered = status == 0
         if registered { hotKey = key }
-        else { profiles.errorMessage = "F6 could not be registered." }
+        else { profiles.errorMessage = "The selected shortcut could not be registered." }
     }
 
     func stop() {
+        observation?.cancel()
+        observation = nil
         task?.cancel()
         hotKey?.unregister()
         hotKey = nil
