@@ -49,7 +49,7 @@ private struct MenuContent: View {
             }.disabled(profiles.busy || coordinator.running)
         }
         Divider()
-        Text(coordinator.running ? "Typing operation in progress" : coordinator.registered ? "Type active password: F6" : "Shortcut unavailable")
+        Text(coordinator.running ? "Typing operation in progress" : coordinator.registered ? "Type active password: F\(profiles.preferences.functionKey)" : "Shortcut unavailable")
         if !AXIsProcessTrusted() {
             Button("Request Accessibility permission") {
                 let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
