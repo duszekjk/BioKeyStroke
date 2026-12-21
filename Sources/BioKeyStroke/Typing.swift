@@ -30,8 +30,8 @@ struct TypingTarget {
 
 @MainActor
 enum PasswordTyping {
-    // Unicode events are an initial backend; remote desktops may require physical keycodes.
-    static func type(_ id: UUID, into target: TypingTarget) async throws {
+    // Physical keycodes are preferred for remote desktop compatibility.
+    static func type(_ id: UUID, into target: TypingTarget, physical: Bool = true) async throws {
         var data = try await Vault.read(id)
         defer { data.resetBytes(in: 0..<data.count) }
         try target.verify()
@@ -40,6 +40,15 @@ enum PasswordTyping {
               !password.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) || CharacterSet.newlines.contains($0) })
         else { throw TypingError.unsupported }
         guard let source = CGEventSource(stateID: .privateState) else { throw TypingError.event }
+        if physical {
+            let strokes = try PhysicalKeyboard.plan(password)
+            for stroke in strokes {
+                try Task.checkCancellation()
+                try PhysicalKeyboard.send(stroke, source: source, target: target)
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            return
+        }
         for character in password {
             try Task.checkCancellation()
             try target.verify()
