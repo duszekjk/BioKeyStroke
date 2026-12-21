@@ -31,7 +31,7 @@ struct TypingTarget {
 @MainActor
 enum PasswordTyping {
     // Physical keycodes are preferred for remote desktop compatibility.
-    static func type(_ id: UUID, into target: TypingTarget, physical: Bool = true) async throws {
+    static func type(_ id: UUID, into target: TypingTarget, physical: Bool = true, intervalMilliseconds: Int = 20) async throws {
         var data = try await Vault.read(id)
         defer { data.resetBytes(in: 0..<data.count) }
         try target.verify()
@@ -45,7 +45,7 @@ enum PasswordTyping {
             for stroke in strokes {
                 try Task.checkCancellation()
                 try PhysicalKeyboard.send(stroke, source: source, target: target)
-                try await Task.sleep(for: .milliseconds(20))
+                try await Task.sleep(for: .milliseconds(intervalMilliseconds))
             }
             return
         }
@@ -66,7 +66,7 @@ enum PasswordTyping {
             try target.verify()
             down.postToPid(target.pid)
             up.postToPid(target.pid)
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(for: .milliseconds(intervalMilliseconds))
         }
     }
 }
