@@ -2,8 +2,23 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-enum TypingError: Error {
+enum TypingError: LocalizedError {
     case permission, target, unsupported, event
+    case noForeground, ownApplication, focusQuery(String, Int32), invalidFocus(String), changedFocus
+
+    var errorDescription: String? {
+        switch self {
+        case .permission: return "Accessibility permission is not effective for this running copy of BioKeyStroke."
+        case .target: return "Cannot verify the target."
+        case .unsupported: return "Password contains unsupported characters."
+        case .event: return "Cannot create keyboard event."
+        case .noForeground: return "No foreground application found."
+        case .ownApplication: return "BioKeyStroke itself is foreground. Focus the destination first."
+        case let .focusQuery(app, code): return "Cannot obtain focused element in \(app). Accessibility error: \(code)."
+        case let .invalidFocus(app): return "No valid focused accessibility element in \(app)."
+        case .changedFocus: return "The focused target changed. Typing stopped."
+        }
+    }
 }
 
 @MainActor
@@ -13,18 +28,20 @@ struct TypingTarget {
 
     static func capture() throws -> Self {
         guard AXIsProcessTrusted() else { throw TypingError.permission }
-        guard let app = NSWorkspace.shared.frontmostApplication,
-              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { throw TypingError.target }
+        guard let app = NSWorkspace.shared.frontmostApplication else { throw TypingError.noForeground }
+        guard app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { throw TypingError.ownApplication }
+        let name = app.localizedName ?? app.bundleIdentifier ?? "Unknown application"
         let root = AXUIElementCreateApplication(app.processIdentifier)
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(root, kAXFocusedUIElementAttribute as CFString, &value) == .success,
-              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { throw TypingError.target }
+        let status = AXUIElementCopyAttributeValue(root, kAXFocusedUIElementAttribute as CFString, &value)
+        guard status == .success else { throw TypingError.focusQuery(name, status.rawValue) }
+        guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { throw TypingError.invalidFocus(name) }
         return Self(pid: app.processIdentifier, element: value as! AXUIElement)
     }
 
     func verify() throws {
         let current = try Self.capture()
-        guard current.pid == pid, CFEqual(current.element, element) else { throw TypingError.target }
+        guard current.pid == pid, CFEqual(current.element, element) else { throw TypingError.changedFocus }
     }
 }
 
