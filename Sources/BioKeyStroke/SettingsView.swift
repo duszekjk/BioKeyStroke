@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var profiles: Profiles
+    @State private var draft = TypingPreferences()
     @State private var unlocked = false
     @State private var name = ""
     @State private var password = ""
@@ -51,6 +52,23 @@ struct SettingsView: View {
                             Task { await profiles.add(name: name, password: value) }
                         }.disabled(name.isEmpty || password.isEmpty)
                     }
+                    Section("Typing settings") {
+                        Picker("Keyboard backend", selection: $draft.backend) {
+                            ForEach(TypingBackend.allCases) { backend in
+                                Text(backend.title).tag(backend)
+                            }
+                        }
+                        Stepper("Keystroke interval: \(draft.intervalMilliseconds) ms", value: $draft.intervalMilliseconds, in: 5...250, step: 5)
+                        Picker("Global shortcut", selection: $draft.functionKey) {
+                            ForEach(1...12, id: \.self) { key in Text("F\(key)").tag(key) }
+                        }
+                        Button("Apply settings") {
+                            Task {
+                                await profiles.updatePreferences(draft)
+                                draft = profiles.preferences
+                            }
+                        }.disabled(draft == profiles.preferences)
+                    }
                     Button("Lock settings") { lock() }
                 }.disabled(profiles.busy)
             } else {
@@ -59,6 +77,7 @@ struct SettingsView: View {
                         do {
                             let context = try await Vault.authenticate("Open BioKeyStroke settings")
                             context.invalidate()
+                            draft = profiles.preferences
                             unlocked = true
                         } catch { profiles.errorMessage = "Authentication failed or cancelled." }
                     }
