@@ -36,6 +36,12 @@ final class Profiles: ObservableObject {
         defer { busy = false }
         do { try await work() } catch { errorMessage = "Operation failed or authentication was cancelled." }
     }
+    func performTyping(id: UUID, target: TypingTarget) async throws {
+        guard !busy, activeID == id else { throw VaultError.unavailable }
+        busy = true
+        defer { busy = false }
+        try await PasswordTyping.type(id, into: target)
+    }
     func select(_ id: UUID) async {
         await operation {
             guard entries.contains(where: { $0.id == id }) else { return }
