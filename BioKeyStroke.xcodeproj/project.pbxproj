@@ -1,0 +1,20 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 77;
+ objects = {
+ A00000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1600; TargetAttributes = {A00000000000000000000002 = {ProvisioningStyle = Automatic; SystemCapabilities = {com.apple.Keychain = {enabled = 1;};};};};}; buildConfigurationList = A00000000000000000000009; compatibilityVersion = "Xcode 16.0"; developmentRegion = en; knownRegions = (en, Base); mainGroup = A00000000000000000000003; productRefGroup = A00000000000000000000004; projectDirPath = ""; projectRoot = ""; targets = (A00000000000000000000002);};
+ A00000000000000000000002 = {isa = PBXNativeTarget; buildConfigurationList = A0000000000000000000000A; buildPhases = (A00000000000000000000006); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A00000000000000000000005); name = BioKeyStroke; productName = BioKeyStroke; productReference = A00000000000000000000007; productType = "com.apple.product-type.application";};
+ A00000000000000000000003 = {isa = PBXGroup; children = (A00000000000000000000005,A00000000000000000000004); sourceTree = "<group>";};
+ A00000000000000000000004 = {isa = PBXGroup; children = (A00000000000000000000007); name = Products; sourceTree = "<group>";};
+ A00000000000000000000005 = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources/BioKeyStroke; sourceTree = "<group>";};
+ A00000000000000000000006 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
+ A00000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = BioKeyStroke.app; sourceTree = BUILT_PRODUCTS_DIR;};
+ A00000000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000B); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
+ A0000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000C); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
+ A0000000000000000000000B = {isa = XCBuildConfiguration; name = Debug; buildSettings = {SDKROOT = macosx; MACOSX_DEPLOYMENT_TARGET = 14.0; SWIFT_VERSION = 6.0;};};
+ A0000000000000000000000C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {CODE_SIGN_STYLE = Automatic; CODE_SIGN_IDENTITY = "Apple Development"; CODE_SIGN_ENTITLEMENTS = Packaging/BioKeyStroke.entitlements; ENABLE_HARDENED_RUNTIME = YES; INFOPLIST_FILE = Packaging/Info.plist; GENERATE_INFOPLIST_FILE = NO; PRODUCT_BUNDLE_IDENTIFIER = com.duszekjk.biokeystroke; PRODUCT_NAME = BioKeyStroke; SWIFT_VERSION = 6.0;};};
+ };
+ rootObject = A00000000000000000000001;
+}
