@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct SettingsView: View {
     @ObservedObject var profiles: Profiles
@@ -13,6 +14,7 @@ struct SettingsView: View {
         Group {
             if unlocked {
                 Form {
+                    Section("Password profiles") {
                     Picker("Profile", selection: $selected) {
                         Text("New profile").tag(UUID?.none)
                         ForEach(profiles.entries) { profile in
@@ -22,16 +24,17 @@ struct SettingsView: View {
                     TextField("Name", text: $name)
                     SecureField("New password", text: $password)
                     if let id = selected {
-                        Button("Rename") { Task { await profiles.rename(id, name: name) } }
+                        Button("Rename") { Task { defer { restoreWindow() }; await profiles.rename(id, name: name) } }
                         Button("Replace password") {
                             let value = password
                             password = ""
-                            Task { await profiles.replace(id, password: value) }
+                            Task { defer { restoreWindow() }; await profiles.replace(id, password: value) }
                         }.disabled(password.isEmpty)
                         Button(reveal == nil ? "Reveal password" : "Hide password") {
                             if reveal != nil { reveal = nil; return }
                             Task {
                                 do {
+                                    defer { restoreWindow() }
                                     let data = try await Vault.read(id)
                                     guard unlocked, selected == id else { return }
                                     reveal = String(data: data, encoding: .utf8)
@@ -42,15 +45,16 @@ struct SettingsView: View {
                         Button("Delete profile", role: .destructive) { confirmingDelete = true }
                             .confirmationDialog("Delete this password?", isPresented: $confirmingDelete) {
                                 Button("Delete", role: .destructive) {
-                                    Task { await profiles.remove(id); selected = nil }
+                                    Task { defer { restoreWindow() }; await profiles.remove(id); selected = nil }
                                 }
                             }
                     } else {
                         Button("Add profile") {
                             let value = password
                             password = ""
-                            Task { await profiles.add(name: name, password: value) }
+                            Task { defer { restoreWindow() }; await profiles.add(name: name, password: value) }
                         }.disabled(name.isEmpty || password.isEmpty)
+                    }
                     }
                     Section("Typing settings") {
                         Picker("Keyboard backend", selection: $draft.backend) {
@@ -64,28 +68,38 @@ struct SettingsView: View {
                         }
                         Button("Apply settings") {
                             Task {
+                                defer { restoreWindow() }
                                 await profiles.updatePreferences(draft)
                                 draft = profiles.preferences
                             }
                         }.disabled(draft == profiles.preferences)
                     }
                     Button("Lock settings") { lock() }
-                }.disabled(profiles.busy)
+                }.formStyle(.grouped).disabled(profiles.busy)
             } else {
+                VStack(spacing: 18) {
+                    Image(systemName: "touchid").font(.system(size: 56)).foregroundStyle(.secondary)
+                    Text("Settings locked").font(.title2.bold())
+                    Text("Authenticate to manage password profiles and typing preferences.").foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button("Unlock with Touch ID") {
                     Task {
                         do {
+                            defer { restoreWindow() }
                             let context = try await Vault.authenticate("Open BioKeyStroke settings")
                             context.invalidate()
                             draft = profiles.preferences
                             unlocked = true
                         } catch { profiles.errorMessage = "Authentication failed or cancelled." }
                     }
-                }
+                }.buttonStyle(.borderedProminent).controlSize(.large)
+                }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .padding(24)
-        .frame(minWidth: 420, minHeight: 300)
+        .padding(12)
+        .frame(minWidth: 500, minHeight: 420)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { note in
+            if let window = note.object as? NSWindow, window.title == "BioKeyStroke Settings" { lock() }
+        }
         .onChange(of: selected) { _, id in
             reveal = nil
             password = ""
@@ -98,6 +112,11 @@ struct SettingsView: View {
         .alert("BioKeyStroke", isPresented: Binding(get: { profiles.errorMessage != nil }, set: { if !$0 { profiles.errorMessage = nil } })) {
             Button("OK") { profiles.errorMessage = nil }
         } message: { Text(profiles.errorMessage ?? "") }
+    }
+    private func restoreWindow() {
+        guard let window = NSApp.windows.first(where: { $0.title == "BioKeyStroke Settings" && $0.isVisible }) else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
     private func lock() {
         unlocked = false
