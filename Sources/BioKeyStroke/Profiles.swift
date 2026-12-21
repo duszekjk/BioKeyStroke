@@ -39,7 +39,11 @@ final class Profiles: ObservableObject {
         guard !busy else { return }
         busy = true
         defer { busy = false }
-        do { try await work() } catch { errorMessage = "Operation failed or authentication was cancelled." }
+        errorMessage = nil
+        do { try await work() } catch {
+            let failure = error as NSError
+            errorMessage = "\(error.localizedDescription) [\(failure.domain): \(failure.code)]"
+        }
     }
     func performTyping(id: UUID, target: TypingTarget) async throws {
         guard !busy, activeID == id else { throw VaultError.unavailable }
