@@ -10,10 +10,17 @@ final class TypingCoordinator: ObservableObject {
     @Published private(set) var registered = false
     private var observation: AnyCancellable?
     private var hotKey: HotKey?
+    private var externalObserver: NSObjectProtocol?
     private var task: Task<Void, Never>?
 
     func start(profiles: Profiles) {
         guard observation == nil else { return }
+        externalObserver = DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.duszekjk.biokeystroke.requestTyping"), object: nil, queue: .main) { [weak self, weak profiles] _ in
+            Task { @MainActor in
+                guard let self, let profiles else { return }
+                self.trigger(profiles: profiles)
+            }
+        }
         observation = profiles.$preferences.map(\.functionKey).removeDuplicates().sink { [weak self, weak profiles] number in
             guard let self, let profiles else { return }
             self.register(number: number, profiles: profiles)
@@ -36,6 +43,8 @@ final class TypingCoordinator: ObservableObject {
     }
 
     func stop() {
+        if let externalObserver { DistributedNotificationCenter.default().removeObserver(externalObserver) }
+        externalObserver = nil
         observation?.cancel()
         observation = nil
         task?.cancel()
